@@ -1,0 +1,19 @@
+{
+  "name": "media-grab-transcribe-server",
+  "version": "1.0.0",
+  "description": "Servidor local para a extensao MediaGrab & Transcribe (yt-dlp + ffmpeg + transcricao hibrida)",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "setup-ytdlp": "node src/ensure-ytdlp.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "cors": "^2.8.5",
+    "multer": "^2.0.0"
+  },
+  "optionalDependencies": {
+    "@huggingface/transformers": "^3.5.1"
+  }
+}

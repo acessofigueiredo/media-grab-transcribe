@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediaGrab &amp; Transcribe</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <div class="brand-icon">MG</div>
+        <div>
+          <h1>MediaGrab &amp; Transcribe</h1>
+          <p class="subtitle">Download + Transcrição em poucos cliques</p>
+        </div>
+      </div>
+      <div class="server-pill offline" id="serverStatus" title="Status do servidor local">
+        <span class="dot"></span>
+        <span id="serverStatusText">Verificando...</span>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="download">Baixar</button>
+      <button class="tab" data-tab="transcribe">Transcrever</button>
+      <button class="tab" data-tab="history">Histórico</button>
+      <button class="tab" data-tab="settings">Config.</button>
+    </nav>
+
+    <!-- ABA 1: BAIXAR -->
+    <section class="panel active" id="panel-download">
+      <div class="url-row">
+        <input type="url" id="mediaUrl" placeholder="URL da página, vídeo, áudio ou playlist..." />
+        <button class="btn btn-secondary" id="btnInspect" title="Analisar qualidades disponíveis">Analisar</button>
+      </div>
+
+      <div id="serverOfflineBanner" class="banner warning hidden">
+        <strong>Servidor local offline.</strong>
+        <span>Inicie <code>start-server.bat</code> para baixar de YouTube/Instagram/TikTok, playlists e converter formatos. Mídias diretas da página ainda podem ser baixadas abaixo.</span>
+      </div>
+
+      <!-- Preview do video analisado -->
+      <div id="mediaPreview" class="media-card hidden">
+        <img id="previewThumb" class="thumb" alt="Miniatura" />
+        <div class="media-meta">
+          <div id="previewTitle" class="media-title"></div>
+          <div id="previewSub" class="media-sub"></div>
+        </div>
+      </div>
+
+      <!-- Opcao de Playlist -->
+      <label id="playlistBox" class="playlist-card hidden">
+        <input type="checkbox" id="chkDownloadPlaylist" />
+        <div class="playlist-meta">
+          <strong>Baixar playlist inteira</strong>
+          <span id="playlistInfoText">Salva todos os itens em uma subpasta dedicada</span>
+        </div>
+      </label>
+
+      <!-- Streams / midias capturadas na aba -->
+      <div id="detectedBox" class="detected-box hidden">
+        <div class="detected-header">
+          <span>Mídias detectadas na aba (<span id="detectedCount">0</span>)</span>
+          <button class="link-btn" id="btnUsePageUrl">Usar URL da aba</button>
+        </div>
+        <div id="detectedList" class="detected-list"></div>
+      </div>
+
+      <!-- Seletor Video / Audio -->
+      <div class="mode-switch">
+        <button class="mode-btn active" data-mode="video">Vídeo</button>
+        <button class="mode-btn" data-mode="audio">Somente Áudio</button>
+      </div>
+
+      <!-- Opcoes de Video -->
+      <div id="videoOptions" class="grid-2">
+        <label class="field">
+          <span>Qualidade</span>
+          <select id="videoQuality">
+            <option value="best">Melhor disponível</option>
+            <option value="2160">2160p (4K)</option>
+            <option value="1440">1440p (2K)</option>
+            <option value="1080">1080p (Full HD)</option>
+            <option value="720">720p (HD)</option>
+            <option value="480">480p</option>
+            <option value="360">360p</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Formato</span>
+          <select id="videoFormat">
+            <option value="mp4">MP4 (Compatível)</option>
+            <option value="mkv">MKV (Original)</option>
+            <option value="webm">WEBM</option>
+          </select>
+        </label>
+      </div>
+
+      <!-- Opcoes de Audio -->
+      <div id="audioOptions" class="grid-2 hidden">
+        <label class="field">
+          <span>Formato</span>
+          <select id="audioFormat">
+            <option value="mp3">MP3</option>
+            <option value="m4a">M4A (AAC)</option>
+            <option value="wav">WAV (Sem perda)</option>
+            <option value="opus">OPUS</option>
+            <option value="flac">FLAC</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Qualidade / Bitrate</span>
+          <select id="audioBitrate">
+            <option value="320">320 kbps (Alta)</option>
+            <option value="192" selected>192 kbps (Padrão)</option>
+            <option value="128">128 kbps (Leve)</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="actions-row">
+        <button class="btn btn-primary flex-1" id="btnStartDownload">Baixar Agora</button>
+        <button class="btn btn-accent" id="btnQuickTranscribe" title="Ir para transcrição desta mídia">Transcrever</button>
+      </div>
+
+      <!-- Progresso do download ativo -->
+      <div id="downloadProgressBox" class="progress-box hidden">
+        <div class="progress-top">
+          <span id="downloadStatusMsg">Preparando...</span>
+          <span id="downloadPercent">0%</span>
+        </div>
+        <div class="progress-track">
+          <div id="downloadBar" class="progress-fill" style="width: 0%"></div>
+        </div>
+        <div id="downloadDoneActions" class="done-actions hidden">
+          <button class="btn btn-secondary btn-sm" id="btnOpenFolder">Abrir pasta do arquivo</button>
+        </div>
+      </div>
+
+      <div id="downloadError" class="banner error hidden"></div>
+    </section>
+
+    <!-- ABA 2: TRANSCREVER -->
+    <section class="panel" id="panel-transcribe">
+      <div class="mode-switch">
+        <button class="mode-btn tsrc-btn active" data-tsrc="url">Link / Página</button>
+        <button class="mode-btn tsrc-btn" data-tsrc="file">Arquivo Local (PC)</button>
+      </div>
+
+      <div id="transcribeUrlWrap" class="url-row">
+        <input type="url" id="transcribeUrl" placeholder="URL do vídeo ou áudio para transcrever..." />
+      </div>
+
+      <div id="transcribeFileWrap" class="dropzone hidden">
+        <input type="file" id="localMediaFile" accept="audio/*,video/*,.mp3,.mp4,.wav,.m4a,.webm,.ogg,.flac,.mkv,.mov,.avi" hidden />
+        <div class="dropzone-content" id="dropzoneTrigger">
+          <strong>Clique para escolher ou arraste um arquivo aqui</strong>
+          <span id="selectedFileLabel">MP4, MKV, WEBM, MP3, WAV, M4A, OGG, FLAC...</span>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <label class="field">
+          <span>Motor de Transcrição</span>
+          <select id="transcribeProvider">
+            <option value="groq">Groq Whisper (Rápido)</option>
+            <option value="openai">OpenAI Whisper</option>
+            <option value="gemini">Google Gemini 2.5 Flash</option>
+            <option value="local">Whisper Local (Offline)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Idioma do Áudio</span>
+          <select id="transcribeLanguage">
+            <option value="auto">Detectar automaticamente</option>
+            <option value="pt">Português</option>
+            <option value="en">Inglês</option>
+            <option value="es">Espanhol</option>
+            <option value="fr">Francês</option>
+            <option value="de">Alemão</option>
+            <option value="it">Italiano</option>
+          </select>
+        </label>
+      </div>
+
+      <label class="checkbox-row hidden" id="geminiSummaryRow">
+        <input type="checkbox" id="includeSummary" checked />
+        <span>Gerar resumo em tópicos (Gemini)</span>
+      </label>
+
+      <button class="btn btn-accent full-width" id="btnStartTranscribe">Transcrever Áudio / Vídeo</button>
+
+      <div id="transcribeProgressBox" class="progress-box hidden">
+        <div class="progress-top">
+          <span id="transcribeStatusMsg">Extraindo áudio...</span>
+          <span id="transcribePercent">0%</span>
+        </div>
+        <div class="progress-track">
+          <div id="transcribeBar" class="progress-fill accent" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div id="transcribeError" class="banner error hidden"></div>
+
+      <div id="transcribeResultBox" class="transcript-box hidden">
+        <div class="transcript-toolbar">
+          <div class="pill-tabs">
+            <button class="pill active" data-tview="text">Texto</button>
+            <button class="pill" data-tview="timestamps">Timestamps</button>
+            <button class="pill hidden" id="pillSummary" data-tview="summary">Resumo</button>
+          </div>
+          <div class="export-btns">
+            <button class="btn btn-secondary btn-xs" id="btnCopyText">Copiar</button>
+            <button class="btn btn-secondary btn-xs" id="btnExportTxt">.TXT</button>
+            <button class="btn btn-secondary btn-xs" id="btnExportSrt">.SRT</button>
+            <button class="btn btn-secondary btn-xs" id="btnExportVtt">.VTT</button>
+          </div>
+        </div>
+        <textarea id="transcriptOutput" readonly></textarea>
+      </div>
+    </section>
+
+    <!-- ABA 3: HISTORICO -->
+    <section class="panel" id="panel-history">
+      <div class="history-header">
+        <span>Tarefas recentes do servidor</span>
+        <button class="link-btn" id="btnRefreshHistory">Atualizar</button>
+      </div>
+      <div id="historyList" class="history-list">
+        <div class="empty-state">Nenhuma tarefa registrada ainda.</div>
+      </div>
+    </section>
+
+    <!-- ABA 4: CONFIGURACOES -->
+    <section class="panel" id="panel-settings">
+      <div class="settings-form">
+        <label class="checkbox-row">
+          <input type="checkbox" id="cfgShowFloatingButton" checked />
+          <span>Mostrar botão flutuante sobre vídeos nas páginas</span>
+        </label>
+
+        <label class="field">
+          <span>URL do Servidor Local</span>
+          <input type="url" id="cfgServerUrl" placeholder="http://127.0.0.1:8765" />
+        </label>
+
+        <label class="field">
+          <span>Pasta de Downloads (opcional — vazio usa Downloads\MediaGrab)</span>
+          <input type="text" id="cfgOutputDir" placeholder="Ex: C:\Users\Voce\Downloads\Videos" />
+        </label>
+
+        <label class="field">
+          <span>Cookies do Navegador (para vídeos privados/logados)</span>
+          <select id="cfgCookiesBrowser">
+            <option value="">Não usar</option>
+            <option value="chrome">Google Chrome</option>
+            <option value="edge">Microsoft Edge</option>
+            <option value="brave">Brave</option>
+            <option value="firefox">Firefox</option>
+          </select>
+        </label>
+
+        <hr class="divider" />
+        <p class="section-label">Chaves de API para Transcrição (salvas localmente)</p>
+
+        <label class="field">
+          <span>Groq API Key (recomendado — rápido e gratuito)</span>
+          <input type="password" id="cfgGroqKey" placeholder="gsk_..." />
+        </label>
+
+        <label class="field">
+          <span>OpenAI API Key</span>
+          <input type="password" id="cfgOpenaiKey" placeholder="sk-..." />
+        </label>
+
+        <label class="field">
+          <span>Google Gemini API Key</span>
+          <input type="password" id="cfgGeminiKey" placeholder="AIza..." />
+        </label>
+
+        <label class="field">
+          <span>Modelo Whisper Local (Offline)</span>
+          <select id="cfgLocalModel">
+            <option value="onnx-community/whisper-tiny">whisper-tiny (Mais rápido, ~40MB)</option>
+            <option value="onnx-community/whisper-base">whisper-base (Equilibrado, ~75MB)</option>
+            <option value="onnx-community/whisper-small">whisper-small (Mais preciso, ~250MB)</option>
+          </select>
+        </label>
+
+        <div class="actions-row">
+          <button class="btn btn-primary flex-1" id="btnSaveSettings">Salvar Configurações</button>
+          <button class="btn btn-secondary" id="btnTestServer">Testar Servidor</button>
+        </div>
+
+        <div id="settingsFeedback" class="banner info hidden"></div>
+      </div>
+    </section>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

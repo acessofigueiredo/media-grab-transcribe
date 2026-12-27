@@ -1,0 +1,11 @@
+# Dependencias Node
+node_modules/
+server/node_modules/
+
+# Binarios baixados automaticamente no primeiro uso
+server/bin/
+
+# Logs e temporarios
+*.log
+.DS_Store
+Thumbs.db
